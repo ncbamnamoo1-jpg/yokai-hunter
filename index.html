@@ -24,7 +24,7 @@ const cv=document.getElementById('c'),ctx=cv.getContext('2d');
 const W=960,H=540;
 const TOUCH=('ontouchstart' in window)||navigator.maxTouchPoints>0;
 const R=(a,b)=>a+Math.random()*(b-a);
-const CFG={hp:100,spd:2.4,spawnBase:1.2,spawnGrow:0.04,cap:280,bossAt:180,magnet:70};
+const CFG={hp:100,spd:2.4,spawnBase:1.0,spawnGrow:0.032,cap:280,bossAt:180,magnet:70};
 let BOT=false;
 let fuseMode=false,banner=null,showBook=false,orbs=[];
 let state='title',P,en,zones,proj,gems,fx,txs,t,frame,kills,shake,cam,boss,bossDone,choices,pending,spawnAcc,uid=0,lock=0,hi=0;
@@ -33,6 +33,12 @@ const keys={};
 let stage=1,nextBoss=180;
 const STAGES=[{n:'궁궐 마당'},{n:'달빛 숲',tint:'rgba(40,140,70,0.55)'},{n:'저승길',tint:'rgba(160,30,120,0.5)'},{n:'도깨비 시장',fl:0,dim:0.12},{n:'용궁 바다',fl:1,dim:0.22},{n:'천상의 문',fl:2,dim:0.4}];
 const stg=()=>STAGES[(stage-1)%6];
+const sdf=()=>stage<=6?[0,0.4,1.6,2.6,3.6,4.6][stage-1]:stage-1.4;
+let lastGain=0,lvUp=false,paid={t:0,k:0};
+const metaExp=()=>{try{return +localStorage.getItem('yokai_exp')||0}catch(e){return 0}};
+function metaLvl(){let e=metaExp(),l=0;while(l<30&&e>=60+40*l){e-=60+40*l;l++}return l}
+function metaLeft(){let e=metaExp(),l=0;while(l<30&&e>=60+40*l){e-=60+40*l;l++}return l>=30?0:60+40*l-e}
+function payExp(win){const b=metaLvl();const g=Math.max(0,Math.round((t-paid.t)/3+(kills-paid.k)/5+(win?100+stage*20:0)));paid.t=t;paid.k=kills;lastGain=g;try{localStorage.setItem('yokai_exp',metaExp()+g)}catch(e){}lvUp=metaLvl()>b}
 const BOSSES=[{n:'산군(호랑이)',img:'tiger',r:46,sz:2.8,hp:2200,dmg:22,sp:1.0,sum:0},{n:'구미호 대왕',img:1,r:40,sz:4.4,hp:2600,dmg:24,sp:1.35,sum:1},{n:'두억시니 대왕',img:2,r:52,sz:4.2,hp:3400,dmg:30,sp:0.9,sum:2},{n:'도깨비 대장',img:'b0',r:56,sz:3.6,hp:3000,dmg:34,sp:1.05,sum:3},{n:'이무기',img:'b1',r:58,sz:4.0,hp:3400,dmg:38,sp:1.25,sum:4},{n:'하늘 장수',img:'b2',r:56,sz:3.8,hp:4000,dmg:42,sp:1.1,sum:5}];
 const joy={on:false,id:null,ox:0,oy:0,x:0,y:0,cx:0,cy:0};
 
@@ -175,6 +181,7 @@ const CURSES={
 function init(){
  P={x:0,y:0,hp:CFG.hp,max:CFG.hp,spd:CFG.spd,iv:0,lvl:1,xp:0,need:6,ang:0,w:{talisman:1},p:{},cd:{talisman:0,fan:60,thunder:60,fire:30,ice:90,boom:60,blade:40,heal:300,burst:100,quake:300,spirit:50,f_sky:60,f_fire:60,f_ice:60,f_ghost:60,f_boom:120},face:0,dirx:1,wt:0,mv:false,sh:0,shT:240,cu:{},fz:{},used:{},ann:{},dmgTaken:1,xpMul:1,spawnMul:1,spdMul:1,powBonus:0};
  {const C=CHARS[curChar];P.max+=C.hp;P.hp=P.max;P.spdMul*=C.spd;P.xpMul*=C.xp;P.powBonus+=C.pow;P.sh=C.sh;P.rev=C.rev||0;if(C.w!=='talisman'){P.w={[C.w]:1}}}
+ {const L=metaLvl();P.max+=5*L;P.hp=P.max;P.powBonus+=0.02*L;paid={t:0,k:0}}
  stage=1;nextBoss=CFG.bossAt;banner=null;fuseMode=false;en=[];zones=[];proj=[];gems=[];orbs=[];fx=[];txs=[];t=0;frame=0;kills=0;shake=0;cam={x:0,y:0};boss=null;bossDone=false;choices=[];pending=0;spawnAcc=0;
 }
 let curChar=0;
@@ -232,12 +239,12 @@ function spawn(){
  if(t>=90)pool.push(2);
  if(t>=150)pool.push(3,3);
  const ty=pool[Math.random()*pool.length|0],T=ET[ty];
- const a=Math.random()*6.283,d=R(520,600),sc=(1+t/180)*(1+0.4*(stage-1)),sg=1+0.07*(stage-1);
- en.push({id:++uid,ty,c:T.c,x:P.x+Math.cos(a)*d,y:P.y+Math.sin(a)*d,r:T.r,hp:T.hp*sc,mhp:T.hp*sc,sp:T.sp*(1+t/600)*sg,dmg:T.dmg*(1+0.12*(stage-1)),xp:T.xp,fl:0,cc:0,ph:Math.random()*6.28,boss:false,dead:false});
+ const a=Math.random()*6.283,d=R(520,600),sc=(1+t/180)*(1+0.4*sdf()),sg=1+0.07*sdf();
+ en.push({id:++uid,ty,c:T.c,x:P.x+Math.cos(a)*d,y:P.y+Math.sin(a)*d,r:T.r,hp:T.hp*sc*0.85,mhp:T.hp*sc*0.85,sp:T.sp*(1+t/600)*sg,dmg:T.dmg*0.8*(1+0.12*sdf()),xp:T.xp,fl:0,cc:0,ph:Math.random()*6.28,boss:false,dead:false});
 }
 function spawnBoss(){
- const B=BOSSES[(stage-1)%6],k=1+0.85*(stage-1);
- boss={id:++uid,ty:9,c:'#f80',x:P.x+520,y:P.y,r:B.r,hp:B.hp*k,mhp:B.hp*k,sp:B.sp*(1+0.06*(stage-1)),dmg:B.dmg+4*(stage-1),xp:0,fl:0,cc:0,ph:0,boss:true,dead:false,dash:0,dt:120,wv:300,wvOn:0,sm:false,B};
+ const B=BOSSES[(stage-1)%6],k=1+0.85*sdf();
+ boss={id:++uid,ty:9,c:'#f80',x:P.x+520,y:P.y,r:B.r,hp:B.hp*k*0.85,mhp:B.hp*k*0.85,sp:B.sp*(1+0.06*sdf()),dmg:(B.dmg+4*sdf())*0.85,xp:0,fl:0,cc:0,ph:0,boss:true,dead:false,dash:0,dt:120,wv:300,wvOn:0,sm:false,B};
  en.push(boss);
 }
 
@@ -585,7 +592,7 @@ function update(){
 
  // 생성
  if(!bossDone&&!boss&&t>=nextBoss)spawnBoss();
- spawnAcc+=(CFG.spawnBase+t*CFG.spawnGrow)/60*(boss?0.5:1)*P.spawnMul*(1+0.25*(stage-1));
+ spawnAcc+=(CFG.spawnBase+t*CFG.spawnGrow)/60*(boss?0.5:1)*P.spawnMul*(1+0.25*sdf());
  while(spawnAcc>=1){spawnAcc--;if(en.length<CFG.cap)spawn()}
 
  weapons();newWeapons();moreWeapons();evenMoreWeapons();fusedWeapons();orbsUpdate();charSkill();
@@ -624,14 +631,14 @@ function update(){
      fx.push({k:'r',x:e.x,y:e.y,r:10,max:WR,l:22,c:'255,90,60'});shake=Math.max(shake,12);wsfx('quake');
      if(Math.hypot(P.x-e.x,P.y-e.y)<WR+10&&P.iv<=0){
       if(P.sh>0){P.sh--;P.iv=40;P.shT=shRec()}
-      else{P.hp-=e.dmg*(stage===1?0.45:0.9)*P.dmgTaken;P.iv=30;sfx('hurt');if(P.hp<=0){P.hp=0;endGame(false)}}
+      else{P.hp-=e.dmg*(stage<=2?0.5:0.9)*P.dmgTaken;P.iv=30;sfx('hurt');if(P.hp<=0){P.hp=0;endGame(false)}}
      }
     }
    }else if(e.wv<=0&&e.dash<=0&&d<420){e.wvOn=45;e.wv=330;fx.push({k:'t',x:e.x,y:e.y,r:150+stage*12,l:45})}
    // 체력이 절반 아래가 되면 졸개를 부른다
-   if(!e.sm&&stage>=2&&e.hp<e.mhp*0.5){
-    e.sm=true;const sc=(1+t/180)*(1+0.4*(stage-1));
-    const mk=(ty,n)=>{for(let i=0;i<n;i++){const a=Math.random()*6.283,T=ET[ty];en.push({id:++uid,ty,c:T.c,x:e.x+Math.cos(a)*90,y:e.y+Math.sin(a)*90,r:T.r,hp:T.hp*sc,mhp:T.hp*sc,sp:T.sp*(1+t/600),dmg:T.dmg,xp:T.xp,fl:0,cc:0,ph:Math.random()*6.28,boss:false,dead:false})}};
+   if(!e.sm&&stage>=3&&e.hp<e.mhp*0.5){
+    e.sm=true;const sc=(1+t/180)*(1+0.4*sdf());
+    const mk=(ty,n)=>{for(let i=0;i<n;i++){const a=Math.random()*6.283,T=ET[ty];en.push({id:++uid,ty,c:T.c,x:e.x+Math.cos(a)*90,y:e.y+Math.sin(a)*90,r:T.r,hp:T.hp*sc*0.85,mhp:T.hp*sc*0.85,sp:T.sp*(1+t/600),dmg:T.dmg*0.8,xp:T.xp,fl:0,cc:0,ph:Math.random()*6.28,boss:false,dead:false})}};
     if(e.B&&e.B.sum===1)mk(1,10);else if(e.B&&e.B.sum===2){mk(2,2);mk(3,4)}else if(e.B&&e.B.sum===3){mk(0,6);mk(2,2)}else if(e.B&&e.B.sum===4){mk(1,9);mk(3,3)}else if(e.B&&e.B.sum===5){mk(2,3);mk(3,6)}else{mk(0,5);mk(1,3)}
     banner={t:180,text:'졸개들이 몰려온다!  '+(e.B?e.B.n:'보스'),ic:'quake'};shake=10;
    }
@@ -685,7 +692,7 @@ function continueRun(){
  sfx('levelup');
 }
 function endGame(win){
- state=win?'win':'over';lock=50;
+ state=win?'win':'over';lock=50;payExp(win);
  try{const hs=+localStorage.getItem('yokai_stage')||0;if(stage>hs)localStorage.setItem('yokai_stage',stage)}catch(e){}
  if(win&&stage===1){try{if(!hi||t<hi){hi=t;localStorage.setItem('yokai_hi',hi)}}catch(e){}}
 }
@@ -921,7 +928,7 @@ function pickChar(i){
 function drawTitle(){
  ctx.fillStyle='#000c';ctx.fillRect(0,0,W,H);
  txt('요괴헌터',W/2,170,56,'#fff');
- txt('한국 요괴를 부적으로 물리치는 서바이벌',W/2,215,19,'#9ab');if(rotOn)txt('폰을 옆으로 눕히면 더 크게 보여요',W/2,H-16,14,'#9ab');
+ txt('한국 요괴를 부적으로 물리치는 서바이벌',W/2,215,19,'#9ab');txt('수련 Lv '+metaLvl()+'  (체력 +'+5*metaLvl()+', 공격 +'+2*metaLvl()+'%)  죽어도 경험치가 쌓여요',W/2,H-38,14,'#8df');if(rotOn)txt('폰을 옆으로 눕히면 더 크게 보여요',W/2,H-16,14,'#9ab');
  txt(TOUCH?'이동: 화면을 손가락으로 끌기   공격은 자동':'이동: 방향키 또는 WASD   공격은 자동',W/2,275,19,'#ddd');
  txt('경험치 구슬을 먹고 레벨업, 무기를 골라 키우세요',W/2,310,19,'#ddd');
  txt('3분을 버티면 보스 산군이 나타납니다. 보스를 잡으면 클리어!',W/2,345,19,'#fc8');
@@ -953,7 +960,7 @@ function drawBook(){
  txt('버틴 시간 '+mmss(t)+'   처치 '+kills+'   레벨 '+P.lvl,W/2,260,24,'#fff');
  txt(win&&stage===6?'축하합니다! 전 6막을 모두 클리어했어요. 이제부터는 끝없는 도전!':'이게 재미있었나요? 어디가 지루하고 어디가 짜릿했는지 알려 주세요',W/2,320,17,win&&stage===6?'#fd8':'#aab');
  let best=0;try{best=+localStorage.getItem('yokai_stage')||0}catch(e){}
- if(best>0)txt('최고 기록: 제'+best+'막',W/2,350,16,'#fc8');
+ if(best>0)txt('최고 기록: 제'+best+'막',W/2,350,16,'#fc8');txt('경험치 +'+lastGain+'   수련 Lv '+metaLvl()+(lvUp?'  레벨 업!':'')+(metaLvl()<30?'  (다음까지 '+metaLeft()+')':'  (최고)'),W/2,372,16,lvUp?'#ff8':'#8df');
  if(lock<=0){
   if(win){
    const nx=STAGES[stage%6];
