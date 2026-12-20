@@ -26,7 +26,7 @@ const TOUCH=('ontouchstart' in window)||navigator.maxTouchPoints>0;
 const R=(a,b)=>a+Math.random()*(b-a);
 const CFG={hp:100,spd:2.4,spawnBase:1.0,spawnGrow:0.032,cap:280,bossAt:180,magnet:70};
 let BOT=false;
-let fuseMode=false,banner=null,showBook=false,orbs=[];
+let fuseMode=false,banner=null,showBook=false,orbs=[],quitAsk=false,quitRun=false;
 let state='title',P,en,zones,proj,gems,fx,txs,t,frame,kills,shake,cam,boss,bossDone,choices,pending,spawnAcc,uid=0,lock=0,hi=0;
 try{hi=+localStorage.getItem('yokai_hi')||0}catch(e){}
 const keys={};
@@ -214,7 +214,7 @@ function charSkill(){
   if(l.length){wsfx('thunder');for(const e of l){hurtEnemy(e,80*dmgMul(),0,0);fx.push({k:'b',x:e.x,y:e.y,l:10})}banner={t:90,text:'천둥 강림!',ic:'thunder'}}
  }
 }
-function startGame(){init();if(nextStage>1){stage=nextStage;banner={t:360,text:'제'+stage+'막: '+STAGES[(stage-1)%6].n+'   부적 1개로 새로 시작! (수련 Lv 힘만 남아요)',ic:'quake'}}state='play';}
+function startGame(){init();quitRun=false;quitAsk=false;if(nextStage>1){stage=nextStage;banner={t:360,text:'제'+stage+'막: '+STAGES[(stage-1)%6].n+'   부적 1개로 새로 시작! (수련 Lv 힘만 남아요)',ic:'quake'}}state='play';}
 init();
 
 // ---- 헬퍼 ----
@@ -560,11 +560,12 @@ function eatShield(){
  banner={t:260,text:old>=5?'보호막 가득 충전! 체력도 조금 회복!':L>=5?'보호막 최종 단계! 테두리가 아주 굵고 단단해요':'보호막 Lv'+L+'! 테두리가 더 굵고 세졌어요',ic:'shield'};
 }function fuseBtn(){return{x:W-170,y:H-62,w:160,h:50}}
 function bookBtn(){return{x:W-96,y:50,w:86,h:30}}
+function quitBtn(){return{x:W-200,y:14,w:186,h:48}}
 function sndBtn(){return{x:W-96,y:86,w:86,h:30}}
 function inR(b,x,y){return x>=b.x&&x<=b.x+b.w&&y>=b.y&&y<=b.y+b.h}
 function btnHit(x,y){
  if(state!=='play')return false;
- if(showBook){showBook=false;return true}
+ if(showBook){if(inR(quitBtn(),x,y)){if(quitAsk){showBook=false;quitAsk=false;quitRun=true;endGame(false)}else{quitAsk=true;sfx('ui')}return true}showBook=false;quitAsk=false;return true}
  if(inR(bookBtn(),x,y)){showBook=true;return true}
  if(inR(sndBtn(),x,y)){sndInit();sndToggle();sfx('ui');return true}
  if(fusionList().length&&inR(fuseBtn(),x,y)){openFuse();return true}
@@ -952,6 +953,7 @@ function drawTitle(){
 }
 function drawBook(){
  ctx.fillStyle='#000d';ctx.fillRect(0,0,W,H);
+ {const q=quitBtn();ctx.fillStyle=quitAsk?'#6a1c1c':'#2a1c1c';ctx.fillRect(q.x,q.y,q.w,q.h);ctx.strokeStyle=quitAsk?'#f66':'#f99';ctx.lineWidth=3;ctx.strokeRect(q.x,q.y,q.w,q.h);txt(quitAsk?'정말 그만? 한 번 더':'그만하기',q.x+q.w/2,q.y+31,quitAsk?18:22,quitAsk?'#fdd':'#f99')}
  txt('합성 도감',W/2,70,34,'#f9c');
  txt('두 무기를 모두 Lv3까지 키우면 하나로 합칠 수 있어요. 재료 2개가 사라지고 더 센 무기 1개가 생겨요!',W/2,104,17,'#ddd');
  RECIPES.forEach((r,i)=>{
@@ -966,11 +968,12 @@ function drawBook(){
  });
  txt('합성 방법:  1) 두 무기를 모두 Lv3까지 키워요   2) 오른쪽 아래 분홍색 [합성!] 버튼'+(TOUCH?'':' (F 키)')+'을 눌러요   3) 카드를 골라요',W/2,490,16,'#f9c');
  txt('※ 보호막은 레벨업 카드가 아니라, 필드에 떨어지는 파란 보호막 구슬을 먹어서 키워요',W/2,512,14,'#8bd');
- txt(TOUCH?'화면을 터치하면 닫혀요':'B 키 또는 클릭하면 닫혀요',W/2,H-6,13,'#9ab');
+ if(quitAsk)txt('그만하면 경험치는 받고 캐릭터 고르기로 가요.  다른 곳을 누르면 계속해요',W/2,H-6,15,'#fbb');
+ else txt(TOUCH?'화면을 터치하면 닫혀요':'B 키 또는 클릭하면 닫혀요',W/2,H-6,13,'#9ab');
 }function drawEnd(){
  const win=state==='win';
  ctx.fillStyle='#000b';ctx.fillRect(0,0,W,H);drawMeta();
- txt(win?'제'+stage+'막 클리어! '+BOSSES[(stage-1)%6].n+' 격파':'쓰러졌다...  (제'+stage+'막)',W/2,200,win?40:48,win?'#7f7':'#f66');
+ txt(win?'제'+stage+'막 클리어! '+BOSSES[(stage-1)%6].n+' 격파':(quitRun?'그만했어요':'쓰러졌다...')+'  (제'+stage+'막)',W/2,200,win?40:48,win?'#7f7':'#f66');
  txt('버틴 시간 '+mmss(t)+'   처치 '+kills+'   레벨 '+P.lvl,W/2,260,24,'#fff');
  txt(win&&stage===6?'축하합니다! 전 6막을 모두 클리어했어요. 이제부터는 끝없는 도전!':'이게 재미있었나요? 어디가 지루하고 어디가 짜릿했는지 알려 주세요',W/2,320,17,win&&stage===6?'#fd8':'#aab');
  let best=0;try{best=+localStorage.getItem('yokai_stage')||0}catch(e){}
@@ -1023,9 +1026,9 @@ addEventListener('keydown',e=>{
  if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space'].includes(e.code))e.preventDefault();
  keys[e.code]=true;
  if(state==='play'&&e.code==='KeyF')openFuse();
- if(state==='play'&&e.code==='KeyB')showBook=!showBook;
+ if(state==='play'&&e.code==='KeyB'){showBook=!showBook;quitAsk=false}
  if(e.code==='KeyM'){sndInit();sndToggle();sfx('ui')}
- if(e.code==='Escape'){showBook=false;if(fuseMode){fuseMode=false;state='play'}}
+ if(e.code==='Escape'){showBook=false;quitAsk=false;if(fuseMode){fuseMode=false;state='play'}}
  if(e.code==='Enter'||e.code==='Space'){if(state==='title')state='select';else if(state==='over'&&lock<=0)state='select';else if(state==='win'&&lock<=0)continueRun()}
  if(state==='select'&&/^Digit[1-4]$/.test(e.code))pickChar(+e.code.slice(5)-1);
  if(e.code==='KeyR'&&(state==='win'||state==='over')&&lock<=0)state='select';
