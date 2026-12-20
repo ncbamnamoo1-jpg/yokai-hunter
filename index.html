@@ -153,7 +153,7 @@ const ET=[
 const WEAPONS={
  talisman:{name:'부적',d:['','가까운 적에게 부적 1장을 던진다','부적 2장','발사 간격 단축','부적 3장','관통 +2, 피해 증가']},
  club:{name:'도깨비 구슬',d:['','구슬 2개가 몸 주위를 돈다','구슬 3개','회전이 빨라진다','구슬 4개','구슬 5개']},
- fan:{name:'부채',d:['','주기적으로 바람을 일으켜 적을 밀쳐낸다','범위 증가','발사 간격 단축','범위 증가','범위와 피해 증가']},
+ fan:{name:'부채',d:['','주기적으로 바람을 일으켜 적을 멀리 날려 보낸다','범위 증가','발사 간격 단축','범위 증가','범위와 피해 증가']},
  shield:{name:'보호막 부적',d:['','몸 둘레에 보호막이 생겨 공격을 한 번 막아준다','보호막이 더 빨리 다시 생긴다','보호막 2겹','재생성 시간 단축','보호막 3겹, 깨질 때 주변 적을 밀쳐낸다']},
  thunder:{name:'뇌전 부적',d:['','무작위 적에게 번개가 떨어져 주변까지 때린다','번개 2번','번개 범위 증가','번개 3번','번개 범위와 피해 증가']},
  fire:{name:'화염 부적',d:['','땅에 불길을 깔아 지나가는 적을 태운다','불길 2곳','불길 범위 증가','불길이 더 오래 탄다','불길 3곳, 피해 증가']},
@@ -169,7 +169,7 @@ const PASSIVES={
  spd:{name:'바람 신발',d:'더 빨리 달려요 (12%)'},
  pow:{name:'힘의 부적',d:'공격이 더 세져요 (15%)'},
  hp:{name:'생명주머니',d:'체력이 25 늘고 25 회복돼요'},
- mag:{name:'자석 구슬',d:'멀리 있는 경험치도 끌려와요'}
+ mag:{name:'자석 구슬',d:'먹는 순간 경험치가 전부 끌려오고, 끌어당기는 거리도 늘어요'}
 };
 // 저주 부적: 장점과 단점이 같이 붙은 위험한 선택 (레벨업 때 가끔 무작위로 끼어든다, 각각 한 번만)
 const CURSES={
@@ -222,7 +222,7 @@ const dmgMul=()=>1+0.15*(P.p.pow||0)+P.powBonus;
 function hurtEnemy(e,d,kx,ky){
  if(e.dead)return;
  e.hp-=d;e.fl=4;
- if(kx||ky){e.x+=kx;e.y+=ky}
+ if(kx||ky){e.kvx=(e.kvx||0)+kx*0.1;e.kvy=(e.kvy||0)+ky*0.1}
  txs.push({x:e.x,y:e.y-e.r,v:Math.round(d),l:30});
  if(e.hp<=0)killEnemy(e);
 }
@@ -269,7 +269,7 @@ function pickChoice(i){
  const c=choices[i];if(!c)return;
  if(c.k==='f'||c.k==='x'){if(c.k==='f')applyFusion(c.r);fuseMode=false;state='play';return}
  if(c.k==='w'){P.w[c.id]=(P.w[c.id]||0)+1;if(c.id==='shield'&&P.w.shield===1)P.sh=Math.max(P.sh,1)}
- else if(c.k==='p'){P.p[c.id]=(P.p[c.id]||0)+1;if(c.id==='hp'){P.max+=25;P.hp=Math.min(P.max,P.hp+25)}}
+ else if(c.k==='p'){P.p[c.id]=(P.p[c.id]||0)+1;if(c.id==='hp'){P.max+=25;P.hp=Math.min(P.max,P.hp+25)}if(c.id==='mag'){for(const g of gems)g.pull=true;banner={t:100,text:'자석! 경험치가 모두 끌려와요',ic:'herb'}}}
  else if(c.k==='c'){P.cu[c.id]=1;CURSES[c.id].fn()}else P.hp=Math.min(P.max,P.hp+40);
  pending--;
  if(pending>0)openLevelUp();else state='play';
@@ -318,11 +318,11 @@ function weapons(){
  if(fl){
   P.cd.fan--;
   if(P.cd.fan<=0){
-   const rad=[0,110,140,140,170,200][fl],d=[0,14,14,18,18,26][fl]*m;
+   const rad=[0,110,140,140,170,200][fl],d=[0,14,14,18,18,26][fl]*m,kb=[0,150,170,170,200,230][fl];
    fx.push({k:'r',x:P.x,y:P.y,r:10,max:rad,l:20});
    for(const e of en){
     const dx=e.x-P.x,dy=e.y-P.y,dist=Math.hypot(dx,dy);
-    if(dist<rad+e.r){hurtEnemy(e,d,e.boss?0:dx/(dist||1)*30,e.boss?0:dy/(dist||1)*30)}
+    if(dist<rad+e.r){hurtEnemy(e,d,e.boss?0:dx/(dist||1)*kb,e.boss?0:dy/(dist||1)*kb)}
    }
    P.cd.fan=fl>=4?105:fl>=3?105:130;
   }
@@ -647,6 +647,7 @@ function update(){
   }
   if(e.slow>0){e.slow--;s*=e.boss?0.7:0.45}
   e.x+=Math.cos(a)*s;e.y+=Math.sin(a)*s;
+  if(e.kvx||e.kvy){e.x+=e.kvx;e.y+=e.kvy;e.kvx*=0.9;e.kvy*=0.9;if(Math.abs(e.kvx)<0.15&&Math.abs(e.kvy)<0.15){e.kvx=0;e.kvy=0}}
   const rr=e.r+10;
   if(d<rr&&P.iv<=0){
    if(P.sh>0){
@@ -670,7 +671,7 @@ function update(){
  en=en.filter(e=>!e.dead);
 
  // 경험치 구슬
- const mg=CFG.magnet*(1+0.4*(P.p.mag||0));
+ const mg=CFG.magnet+85*(P.p.mag||0);
  for(const g of gems){
   const dx=P.x-g.x,dy=P.y-g.y,d=Math.hypot(dx,dy);
   if(d<mg||g.pull){g.pull=true;g.x+=dx/(d||1)*7;g.y+=dy/(d||1)*7}
