@@ -13,6 +13,7 @@ html,body{margin:0;height:100%;background:#0b0b12;overflow:hidden;touch-action:n
 body{display:flex;align-items:center;justify-content:center}
 canvas{width:min(100vw,calc(100vh*16/9));aspect-ratio:16/9;background:#14141f;touch-action:none;display:block}
 #rot{position:fixed;inset:0;background:#0b0b12;color:#fff;display:none;align-items:center;justify-content:center;flex-direction:column;text-align:center;font:bold 22px sans-serif;z-index:9;gap:14px}
+.land90 canvas{position:fixed;left:50%;top:50%;width:min(100vh,calc(100vw*16/9));transform:translate(-50%,-50%) rotate(90deg)}
 #rot .ph{font-size:64px;display:inline-block;animation:tw 1.6s ease-in-out infinite}
 @keyframes tw{0%,30%{transform:rotate(0)}70%,100%{transform:rotate(-90deg)}}
 </style></head><body><canvas id="c" width="960" height="540"></canvas>
@@ -920,7 +921,7 @@ function pickChar(i){
 function drawTitle(){
  ctx.fillStyle='#000c';ctx.fillRect(0,0,W,H);
  txt('요괴헌터',W/2,170,56,'#fff');
- txt('한국 요괴를 부적으로 물리치는 서바이벌',W/2,215,19,'#9ab');
+ txt('한국 요괴를 부적으로 물리치는 서바이벌',W/2,215,19,'#9ab');if(rotOn)txt('폰을 옆으로 눕히면 더 크게 보여요',W/2,H-16,14,'#9ab');
  txt(TOUCH?'이동: 화면을 손가락으로 끌기   공격은 자동':'이동: 방향키 또는 WASD   공격은 자동',W/2,275,19,'#ddd');
  txt('경험치 구슬을 먹고 레벨업, 무기를 골라 키우세요',W/2,310,19,'#ddd');
  txt('3분을 버티면 보스 산군이 나타납니다. 보스를 잡으면 클리어!',W/2,345,19,'#fc8');
@@ -975,7 +976,7 @@ function press(x,y){
   for(let i=0;i<choices.length;i++){const b=CARD(i);if(x>=b.x&&x<=b.x+b.w&&y>=b.y&&y<=b.y+b.h){pickChoice(i);return}}
  }
 }
-const cp=e=>{const r=cv.getBoundingClientRect();return[(e.clientX-r.left)*W/r.width,(e.clientY-r.top)*H/r.height]};
+const cp=e=>{const r=cv.getBoundingClientRect();if(rotOn){const vx=e.clientX-(r.left+r.width/2),vy=e.clientY-(r.top+r.height/2);return[(vy+r.height/2)*W/r.height,(r.width/2-vx)*H/r.width]}return[(e.clientX-r.left)*W/r.width,(e.clientY-r.top)*H/r.height]};
 cv.addEventListener('mousedown',e=>{const[x,y]=cp(e);press(x,y)});
 cv.addEventListener('touchstart',e=>{
  e.preventDefault();
@@ -1035,11 +1036,11 @@ wrap('spawnBoss',(o,a)=>{o.apply(null,a);sfx('boss');banner={t:240,text:'보스 
 })();
 let last=performance.now(),acc=0;
 const rotEl=document.getElementById('rot');let rotOn=false;
-function chkRot(){const on=innerHeight>innerWidth*1.15&&innerWidth<700;if(on!==rotOn){rotOn=on;rotEl.style.display=on?'flex':'none'}}
+function chkRot(){const on=innerHeight>innerWidth*1.15&&innerWidth<700;if(on!==rotOn){rotOn=on;document.documentElement.classList.toggle('land90',on)}}
 addEventListener('resize',chkRot);addEventListener('orientationchange',chkRot);chkRot();
 function loop(now){
  acc+=Math.min(100,now-last);last=now;
- if(rotOn)acc=0;
+ 
  while(acc>=1000/60){update();acc-=1000/60}
  draw();requestAnimationFrame(loop);
 }
