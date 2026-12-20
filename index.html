@@ -30,7 +30,7 @@ let fuseMode=false,banner=null,showBook=false,orbs=[];
 let state='title',P,en,zones,proj,gems,fx,txs,t,frame,kills,shake,cam,boss,bossDone,choices,pending,spawnAcc,uid=0,lock=0,hi=0;
 try{hi=+localStorage.getItem('yokai_hi')||0}catch(e){}
 const keys={};
-let stage=1,nextBoss=180;
+let stage=1,nextBoss=180,nextStage=1;
 const STAGES=[{n:'궁궐 마당'},{n:'달빛 숲',tint:'rgba(40,140,70,0.55)'},{n:'저승길',tint:'rgba(160,30,120,0.5)'},{n:'도깨비 시장',fl:0,dim:0.12},{n:'용궁 바다',fl:1,dim:0.22},{n:'천상의 문',fl:2,dim:0.4}];
 const stg=()=>STAGES[(stage-1)%6];
 const sdf=()=>stage<=6?[0,0.4,1.6,2.6,3.6,4.6][stage-1]:stage-1.4;
@@ -214,7 +214,7 @@ function charSkill(){
   if(l.length){wsfx('thunder');for(const e of l){hurtEnemy(e,80*dmgMul(),0,0);fx.push({k:'b',x:e.x,y:e.y,l:10})}banner={t:90,text:'천둥 강림!',ic:'thunder'}}
  }
 }
-function startGame(){init();state='play';}
+function startGame(){init();if(nextStage>1){stage=nextStage;banner={t:360,text:'제'+stage+'막: '+STAGES[(stage-1)%6].n+'   부적 1개로 새로 시작! (수련 Lv 힘만 남아요)',ic:'quake'}}state='play';}
 init();
 
 // ---- 헬퍼 ----
@@ -688,14 +688,11 @@ function update(){
  if(bossDone&&state==='play')endGame(true);
 }
 function continueRun(){
- stage++;nextBoss=t+150;bossDone=false;boss=null;state='play';lock=0;
- P.max+=30;P.hp=P.max;P.powBonus+=0.15;P.iv=180;pending=0;
- en=[];proj=[];zones=[];
- banner={t:360,text:'캐릭터 성장! 최대 체력 +30, 공격 +15%   제'+stage+'막: '+STAGES[(stage-1)%6].n,ic:'quake'};
- sfx('levelup');
+ lock=0;if(!canPlay(curChar)){state='select';return}
+ startGame();sfx('levelup');
 }
 function endGame(win){
- state=win?'win':'over';lock=50;payExp(win);
+ state=win?'win':'over';lock=50;payExp(win);nextStage=win?stage+1:1;
  try{const hs=+localStorage.getItem('yokai_stage')||0;if(stage>hs)localStorage.setItem('yokai_stage',stage)}catch(e){}
  if(win&&stage===1){try{if(!hi||t<hi){hi=t;localStorage.setItem('yokai_hi',hi)}}catch(e){}}
 }
@@ -910,7 +907,7 @@ function drawMeta(){const l=metaLvl(),mx=l>=30,need=60+40*l,cur=mx?1:need-metaLe
 function drawSelect(){
  ctx.fillStyle='#000d';ctx.fillRect(0,0,W,H);
  txt('캐릭터를 고르세요',W/2,58,36,'#fff');
- txt('값이 비쌀수록 처음부터 강하고 고유 기술이 좋아요',W/2,90,19,'#fc8');
+ txt(nextStage>1?'제'+nextStage+'막('+STAGES[(nextStage-1)%6].n+')부터 새로 시작해요. 고른 캐릭터는 부적 1개로 출발!':'값이 비쌀수록 처음부터 강하고 고유 기술이 좋아요',W/2,90,19,nextStage>1?'#7f7':'#fc8');
  CHARS.forEach((C,i)=>{
   const b=CCARD(i),own=C.price===0||OWN.includes(C.id),tried=TRY.includes(C.id);
   ctx.fillStyle=own?'#1d2a22':'#241d2e';ctx.fillRect(b.x,b.y,b.w,b.h);
@@ -982,7 +979,7 @@ function drawBook(){
   if(win){
    const nx=STAGES[stage%6];
    ctx.fillStyle='#1c2a1c';ctx.fillRect(500,380,270,60);ctx.strokeStyle='#7f7';ctx.lineWidth=3;ctx.strokeRect(500,380,270,60);
-   txt('계속 도전'+(TOUCH?'':' (Enter)'),635,408,22,'#7f7');txt('다음 '+nx.n+', 캐릭터 성장!',635,430,13,'#bda');
+   txt('계속 도전'+(TOUCH?'':' (Enter)'),635,408,22,'#7f7');txt('다음 '+nx.n+', 부적 1개로 새로 시작',635,430,13,'#bda');
    ctx.fillStyle='#2a1c1c';ctx.fillRect(190,380,270,60);ctx.strokeStyle='#f99';ctx.strokeRect(190,380,270,60);
    txt('캐릭터 다시 고르기'+(TOUCH?'':' (R)'),325,418,20,'#f99');
   }else txt(TOUCH?'화면을 터치해서 캐릭터 고르기':'Enter 또는 클릭으로 캐릭터 고르기',W/2,400,24,'#7df');
