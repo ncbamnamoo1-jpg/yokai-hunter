@@ -763,9 +763,14 @@ function drawEnemy(e,sx,sy){
  else{ctx.beginPath();ctx.moveTo(sx,sy-e.r);ctx.lineTo(sx+e.r*0.8,sy);ctx.lineTo(sx,sy+e.r);ctx.lineTo(sx-e.r*0.8,sy);ctx.closePath();ctx.fill()}
 }
 // ---- 도트 크기 통일: 세상(배경/주인공/몬스터/공격)을 그릴 때 모든 그림을 같은 점 크기로 다시 뭉쳐서 그린다. 숫자를 키우면 점이 굵어진다 ----
-const PIXDOT=2;let PIXW=false;const _di=CanvasRenderingContext2D.prototype.drawImage,PXC=new WeakMap();
-function pixImg(img,w,h){let m=PXC.get(img);if(!m){m=new Map();PXC.set(img,m)}const k=w+'x'+h;let c=m.get(k);if(!c){const cw=Math.max(4,Math.round(w/PIXDOT)),ch=Math.max(4,Math.round(h/PIXDOT));c=document.createElement('canvas');c.width=cw;c.height=ch;const cc=c.getContext('2d');cc.imageSmoothingQuality='high';_di.call(cc,img,0,0,cw,ch);if(m.size>40)m.clear();m.set(k,c)}return c}
-ctx.drawImage=function(img,a,b,c,d){if(PIXW&&arguments.length===5&&img instanceof HTMLImageElement&&this.globalCompositeOperation==='source-over'){const w=Math.round(Math.abs(c)),h=Math.round(Math.abs(d));if(w>=8&&h>=8){const sm=this.imageSmoothingEnabled;this.imageSmoothingEnabled=false;_di.call(this,pixImg(img,w,h),a,b,c,d);this.imageSmoothingEnabled=sm;return}}return _di.apply(this,arguments)};
+const PIXDOT=2;let PIXW=false,PIXOFF=false,PIXBAD=0,PXFLOOR=null;const _di=CanvasRenderingContext2D.prototype.drawImage;let PXC=new WeakMap();const PXALL=[];
+try{if(localStorage.getItem('yokai_pixoff')==='1')PIXOFF=true}catch(e){}
+// 폰에서 작은 복사본이 비어 버리면(그림이 사라짐) 2초마다 알아채고 다시 만든다. 3번 반복되면 이 기능을 끄고 기억해 둔다.
+function pixReset(){for(const c of PXALL){c.width=c.height=0}PXALL.length=0;PXC=new WeakMap();PXFLOOR=null}
+function pixCheck(){if(PIXOFF||!PXFLOOR)return;try{const d=PXFLOOR.getContext('2d').getImageData(PXFLOOR.width>>1,PXFLOOR.height>>1,1,1).data;if(d[3]===0){PIXBAD++;pixReset();if(PIXBAD>=3){PIXOFF=true;try{localStorage.setItem('yokai_pixoff','1')}catch(e){}}}}catch(e){}}
+// 그림 하나당 '크기'가 6가지를 넘게 바뀌면(번지는 효과 등) 그 그림은 점 맞추기를 그만두고 그냥 그린다 -> 작은 복사본이 끝없이 쌓여 폰 메모리가 차는 일을 막는다(12/20 '40초 지나면 그림이 사라짐' 고침)
+function pixImg(img,w,h){try{let rec=PXC.get(img);if(!rec){rec={m:new Map(),bad:false};PXC.set(img,rec)}if(rec.bad)return null;const k=w+'x'+h;let c=rec.m.get(k);if(c)return c;if(rec.m.size>=6){rec.bad=true;for(const v of rec.m.values()){v.width=v.height=0}rec.m.clear();return null}const cw=Math.max(4,Math.round(w/PIXDOT)),ch=Math.max(4,Math.round(h/PIXDOT));c=document.createElement('canvas');c.width=cw;c.height=ch;const cc=c.getContext('2d');if(!cc){PIXOFF=true;return null}cc.imageSmoothingQuality='high';_di.call(cc,img,0,0,cw,ch);rec.m.set(k,c);PXALL.push(c);if(cw>=90&&!PXFLOOR)PXFLOOR=c;return c}catch(e){PIXOFF=true;return null}}
+ctx.drawImage=function(img,a,b,c,d){if(PIXW&&!PIXOFF&&arguments.length===5&&img instanceof HTMLImageElement&&this.globalCompositeOperation==='source-over'){const w=Math.round(Math.abs(c)),h=Math.round(Math.abs(d));if(w>=8&&h>=8){const pc=pixImg(img,w,h);if(pc){const sm=this.imageSmoothingEnabled;this.imageSmoothingEnabled=false;_di.call(this,pc,a,b,c,d);this.imageSmoothingEnabled=sm;return}}}return _di.apply(this,arguments)};
 function draw(){
  ctx.save();
  ctx.fillStyle='#14141f';ctx.fillRect(0,0,W,H);PIXW=true;
@@ -827,7 +832,7 @@ function draw(){
  // 파티클/숫자
  for(const f of fx){if(f.k==='p'){ctx.fillStyle=f.c;ctx.fillRect(f.x-cx-2,f.y-cy-2,4,4)}else if(f.k==='h')fxDraw('spark',f.x-cx,f.y-cy,28+f.l*3,f.l/7,f.x)}
  for(const x of txs)txt(x.v,x.x-cx,x.y-cy,13,'#fff');
- PIXW=false;ctx.restore();
+ PIXW=false;ctx.restore();if(frame%120===0)pixCheck();
  drawHud();
  if(showBook)drawBook();
  if(state==='levelup')drawLevelUp();
