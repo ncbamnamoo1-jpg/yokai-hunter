@@ -761,9 +761,13 @@ function drawEnemy(e,sx,sy){
  else if(e.ty===2){ctx.beginPath();ctx.arc(sx,sy,e.r,0,7);ctx.fill()}
  else{ctx.beginPath();ctx.moveTo(sx,sy-e.r);ctx.lineTo(sx+e.r*0.8,sy);ctx.lineTo(sx,sy+e.r);ctx.lineTo(sx-e.r*0.8,sy);ctx.closePath();ctx.fill()}
 }
+// ---- 도트 크기 통일: 세상(배경/주인공/몬스터/공격)을 그릴 때 모든 그림을 같은 점 크기로 다시 뭉쳐서 그린다. 숫자를 키우면 점이 굵어진다 ----
+const PIXDOT=2;let PIXW=false;const _di=CanvasRenderingContext2D.prototype.drawImage,PXC=new WeakMap();
+function pixImg(img,w,h){let m=PXC.get(img);if(!m){m=new Map();PXC.set(img,m)}const k=w+'x'+h;let c=m.get(k);if(!c){const cw=Math.max(4,Math.round(w/PIXDOT)),ch=Math.max(4,Math.round(h/PIXDOT));c=document.createElement('canvas');c.width=cw;c.height=ch;const cc=c.getContext('2d');cc.imageSmoothingQuality='high';_di.call(cc,img,0,0,cw,ch);if(m.size>40)m.clear();m.set(k,c)}return c}
+ctx.drawImage=function(img,a,b,c,d){if(PIXW&&arguments.length===5&&img instanceof HTMLImageElement&&this.globalCompositeOperation==='source-over'){const w=Math.round(Math.abs(c)),h=Math.round(Math.abs(d));if(w>=8&&h>=8){const sm=this.imageSmoothingEnabled;this.imageSmoothingEnabled=false;_di.call(this,pixImg(img,w,h),a,b,c,d);this.imageSmoothingEnabled=sm;return}}return _di.apply(this,arguments)};
 function draw(){
  ctx.save();
- ctx.fillStyle='#14141f';ctx.fillRect(0,0,W,H);
+ ctx.fillStyle='#14141f';ctx.fillRect(0,0,W,H);PIXW=true;
  if(shake>0){ctx.translate(R(-shake,shake),R(-shake,shake));shake*=0.85;if(shake<.3)shake=0}
  const cx=cam.x-W/2,cy=cam.y-H/2,gs=80;
  const FS=stg(),FI=(FS.fl!=null&&FLIMG[FS.fl])||GIMG,FT=FS.fl!=null?384:256;
@@ -822,7 +826,7 @@ function draw(){
  // 파티클/숫자
  for(const f of fx){if(f.k==='p'){ctx.fillStyle=f.c;ctx.fillRect(f.x-cx-2,f.y-cy-2,4,4)}else if(f.k==='h')fxDraw('spark',f.x-cx,f.y-cy,28+f.l*3,f.l/7,f.x)}
  for(const x of txs)txt(x.v,x.x-cx,x.y-cy,13,'#fff');
- ctx.restore();
+ PIXW=false;ctx.restore();
  drawHud();
  if(showBook)drawBook();
  if(state==='levelup')drawLevelUp();
