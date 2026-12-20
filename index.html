@@ -35,10 +35,11 @@ const STAGES=[{n:'궁궐 마당'},{n:'달빛 숲',tint:'rgba(40,140,70,0.55)'},{
 const stg=()=>STAGES[(stage-1)%6];
 const sdf=()=>stage<=6?[0,0.4,1.6,2.6,3.6,4.6][stage-1]:stage-1.4;
 let lastGain=0,lvUp=false,paid={t:0,k:0};
-const metaExp=()=>{try{return +localStorage.getItem('yokai_exp')||0}catch(e){return 0}};
-function metaLvl(){let e=metaExp(),l=0;while(l<30&&e>=60+40*l){e-=60+40*l;l++}return l}
-function metaLeft(){let e=metaExp(),l=0;while(l<30&&e>=60+40*l){e-=60+40*l;l++}return l>=30?0:60+40*l-e}
-function payExp(win){const b=metaLvl();const g=Math.max(0,Math.round((t-paid.t)/3+(kills-paid.k)/5+(win?100+stage*20:0)));paid.t=t;paid.k=kills;lastGain=g;try{localStorage.setItem('yokai_exp',metaExp()+g)}catch(e){}lvUp=metaLvl()>b}
+const metaKey=i=>'yokai_exp_'+((CHARS[i]&&CHARS[i].id)||i);
+const metaExp=i=>{i=i===undefined?curChar:i;try{const v=localStorage.getItem(metaKey(i));if(v!==null)return +v||0;if(i===0)return +localStorage.getItem('yokai_exp')||0}catch(e){}return 0};
+function metaLvl(i){let e=metaExp(i),l=0;while(l<30&&e>=60+40*l){e-=60+40*l;l++}return l}
+function metaLeft(i){let e=metaExp(i),l=0;while(l<30&&e>=60+40*l){e-=60+40*l;l++}return l>=30?0:60+40*l-e}
+function payExp(win){const b=metaLvl();const g=Math.max(0,Math.round((t-paid.t)/20+(kills-paid.k)/10));paid.t=t;paid.k=kills;lastGain=g;try{localStorage.setItem(metaKey(curChar),metaExp(curChar)+g)}catch(e){}lvUp=metaLvl()>b}
 const BOSSES=[{n:'산군(호랑이)',img:'tiger',r:46,sz:2.8,hp:2200,dmg:22,sp:1.0,sum:0},{n:'구미호 대왕',img:1,r:40,sz:4.4,hp:2600,dmg:24,sp:1.35,sum:1},{n:'두억시니 대왕',img:2,r:52,sz:4.2,hp:3400,dmg:30,sp:0.9,sum:2},{n:'도깨비 대장',img:'b0',r:56,sz:3.6,hp:3000,dmg:34,sp:1.05,sum:3},{n:'이무기',img:'b1',r:58,sz:4.0,hp:3400,dmg:38,sp:1.25,sum:4},{n:'하늘 장수',img:'b2',r:56,sz:3.8,hp:4000,dmg:42,sp:1.1,sum:5}];
 const joy={on:false,id:null,ox:0,oy:0,x:0,y:0,cx:0,cy:0};
 
@@ -895,6 +896,7 @@ function drawLevelUp(){
  if(!fuseMode)txt('합성: 두 무기를 모두 Lv3까지 키우면 오른쪽 아래 [합성!] 버튼'+(TOUCH?'':' (F 키)')+'으로 하나로 합쳐요',W/2,514,16,'#f9c');
 }
 function CCARD(i){return{x:52+i*218,y:108,w:200,h:378}}
+function drawMeta(){const l=metaLvl(),mx=l>=30,need=60+40*l,cur=mx?1:need-metaLeft();txt('수련 Lv '+l+(mx?'  (최고)':'   경험치 '+cur+' / '+need)+'    체력 +'+5*l+',  공격 +'+2*l+'%',W/2,17,16,'#8df');ctx.fillStyle='#223';ctx.fillRect(W/2-170,23,340,6);ctx.fillStyle=mx?'#fd4':'#5cf';ctx.fillRect(W/2-170,23,340*(mx?1:cur/need),6)}
 function drawSelect(){
  ctx.fillStyle='#000d';ctx.fillRect(0,0,W,H);
  txt('캐릭터를 고르세요',W/2,58,36,'#fff');
@@ -907,6 +909,7 @@ function drawSelect(){
   if(pim&&pim.complete&&pim.naturalWidth){ctx.save();if(pim!==ca&&C.hue)ctx.filter='hue-rotate('+C.hue+'deg) saturate(1.1)';ctx.drawImage(pim,b.x+b.w/2-52,b.y+4,104,104);ctx.restore()}
   txt(C.name,b.x+b.w/2,b.y+130,27,'#fff');
   txt(C.job,b.x+b.w/2,b.y+153,16,'#bcd');
+  {const ml=metaLvl(i),mxx=ml>=30,mneed=60+40*ml,mcur=mxx?1:mneed-metaLeft(i);ctx.fillStyle='#0009';ctx.fillRect(b.x+6,b.y+6,54,26);txt('Lv '+ml,b.x+33,b.y+25,16,'#8df');txt(mxx?'최고':mcur+'/'+mneed,b.x+b.w-8,b.y+24,13,'#9cd','right');ctx.fillStyle='#223';ctx.fillRect(b.x+b.w/2-70,b.y+160,140,5);ctx.fillStyle=mxx?'#fd4':'#5cf';ctx.fillRect(b.x+b.w/2-70,b.y+160,140*(mxx?1:mcur/mneed),5)}
   let yy=b.y+180;C.desc.forEach(d=>{yy+=21*wrapTxt(d,b.x+b.w/2,yy,b.w-14,21,'#eef',15)});
   wrapTxt(C.skill,b.x+b.w/2,yy+12,b.w-14,20,'#fd8',15);
   if(own){txt(C.price?'내 캐릭터':'기본',b.x+b.w/2,b.y+b.h-16,20,'#7f7')}
@@ -959,7 +962,7 @@ function drawBook(){
  txt(TOUCH?'화면을 터치하면 닫혀요':'B 키 또는 클릭하면 닫혀요',W/2,H-6,13,'#9ab');
 }function drawEnd(){
  const win=state==='win';
- ctx.fillStyle='#000b';ctx.fillRect(0,0,W,H);
+ ctx.fillStyle='#000b';ctx.fillRect(0,0,W,H);drawMeta();
  txt(win?'제'+stage+'막 클리어! '+BOSSES[(stage-1)%6].n+' 격파':'쓰러졌다...  (제'+stage+'막)',W/2,200,win?40:48,win?'#7f7':'#f66');
  txt('버틴 시간 '+mmss(t)+'   처치 '+kills+'   레벨 '+P.lvl,W/2,260,24,'#fff');
  txt(win&&stage===6?'축하합니다! 전 6막을 모두 클리어했어요. 이제부터는 끝없는 도전!':'이게 재미있었나요? 어디가 지루하고 어디가 짜릿했는지 알려 주세요',W/2,320,17,win&&stage===6?'#fd8':'#aab');
